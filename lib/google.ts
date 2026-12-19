@@ -2,7 +2,7 @@ import { google } from "googleapis";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
-export async function getGmailClient() {
+async function getGoogleAuth() {
   const account = await prisma.account.findFirst({
     where: { providerId: "google" },
   });
@@ -14,6 +14,13 @@ export async function getGmailClient() {
 
   const oauth2 = new google.auth.OAuth2();
   oauth2.setCredentials({ access_token: accessToken });
+  return oauth2;
+}
 
-  return google.gmail({ version: "v1", auth: oauth2 });
+export async function getGmailClient() {
+  return google.gmail({ version: "v1", auth: await getGoogleAuth() });
+}
+
+export async function getCalendarClient() {
+  return google.calendar({ version: "v3", auth: await getGoogleAuth() });
 }

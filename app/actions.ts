@@ -1,11 +1,14 @@
 "use server";
-
+import { syncEmails, syncEvents } from "@/lib/sync";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
-import { syncEmails } from "@/lib/sync";
+
 
 export async function fetchNow() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) throw new Error("Not signed in");
-  return await syncEmails();
+
+  const emails = await syncEmails();
+  const events = await syncEvents();
+  return { emails, events };
 }

@@ -107,3 +107,13 @@ model Email {
   body       String?
   fetchedAt  DateTime   @default(now())
 }
+
+model Event {
+  id       String   @id
+  title    String
+  start    DateTime
+  end      DateTime
+  allDay   Boolean  @default(false)
+  location String?
+  meetLink String?
+}

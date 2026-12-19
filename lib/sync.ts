@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { fetchRecentHeaders, fetchPlainBody } from "@/lib/gmail";
 import { classifyEmail } from "@/lib/filters";
+import { fetchTodayEvents } from "./calendar";
 
 export async function syncEmails() {
   const emails = await fetchRecentHeaders();
@@ -25,4 +26,24 @@ export async function syncEmails() {
   }
 
   return emails.length;
+}
+
+export async function syncEvents() {
+  const events = await fetchTodayEvents();
+  for (const e of events) {
+    await prisma.event.upsert({
+      where: { id: e.id },
+      create: e,
+      update: {
+        title: e.title,
+        start: e.start,
+        end: e.end,
+        allDay: e.allDay,
+        location: e.location,
+        meetLink: e.meetLink,
+      },
+    });
+  }
+
+  return events.length;
 }

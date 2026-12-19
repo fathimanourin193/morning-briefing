@@ -11,8 +11,8 @@ export function FetchButton() {
 
   async function handleClick() {
     setLoading(true);
-    const count = await fetchNow();
-    setMessage(`Fetched ${count} emails`);
+    const result = await fetchNow();
+    setMessage(`Fetched ${result.emails} emails and ${result.events} events`);
     setLoading(false);
     router.refresh();
   }
