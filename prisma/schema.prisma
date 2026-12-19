@@ -81,3 +81,29 @@ model Verification {
   @@index([identifier])
   @@map("verification")
 }
+enum RuleAction {
+  important
+  mute
+}
+
+model Rule {
+  id        Int        @id @default(autoincrement())
+  sender    String     @unique
+  action    RuleAction
+  createdAt DateTime   @default(now())
+}
+enum EmailLabel {
+  important
+  bill
+  skipped
+}
+
+model Email {
+  id         String     @id
+  from       String
+  subject    String
+  receivedAt DateTime
+  label      EmailLabel
+  body       String?
+  fetchedAt  DateTime   @default(now())
+}

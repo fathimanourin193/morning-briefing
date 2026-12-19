@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { SignInButton, SignOutButton } from "./auth-buttons";
+import { FetchButton } from "./fetch-button";
 
 async function UserBar() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -32,6 +33,44 @@ async function LatestBriefing() {
   );
 }
 
+
+async function EmailList() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return null;
+
+  const emails = await prisma.email.findMany({ orderBy: { receivedAt: "desc" } });
+  const important = emails.filter((e) => e.label === "important");
+  const bills = emails.filter((e) => e.label === "bill");
+  const skipped = emails.filter((e) => e.label === "skipped");
+
+  return (
+    <div className="space-y-6 mt-6">
+      <section>
+        <h2 className="font-semibold mb-2">Important ({important.length})</h2>
+        <ul className="space-y-2">
+          {important.map((e) => (
+            <li key={e.id} className="border rounded p-3">
+              <p className="text-sm text-gray-500">{e.from}</p>
+              <p>{e.subject}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section>
+        <h2 className="font-semibold mb-2">Bills and payments ({bills.length}) 🔒</h2>
+        <ul className="space-y-1 text-sm">
+          {bills.map((e) => (
+            <li key={e.id}>Reminder from {e.from}</li>
+          ))}
+        </ul>
+      </section>
+
+      <p className="text-sm text-gray-400">{skipped.length} newsletters and muted emails skipped</p>
+    </div>
+  );
+}
+
 export default function Home() {
   return (
     <main className="p-8 max-w-2xl mx-auto">
@@ -40,9 +79,14 @@ export default function Home() {
         <Suspense fallback={<span className="text-gray-400">...</span>}>
           <UserBar />
         </Suspense>
+      
       </div>
       <Suspense fallback={<p className="text-gray-400">Loading your briefing...</p>}>
         <LatestBriefing />
+      </Suspense>
+      <FetchButton />
+      <Suspense fallback={<p className="text-gray-400">Loading emails...</p>}>
+        <EmailList />
       </Suspense>
     </main>
   );
