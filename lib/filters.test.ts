@@ -17,6 +17,14 @@ describe("isSensitive", () => {
   it("does not flag a normal email", () => {
     expect(isSensitive("Priya", "Lunch on Friday?")).toBe(false);
   });
+
+  it("does not match words hidden inside other words", () => {
+    expect(isSensitive("Capgemini Careers", "New job alert")).toBe(false);
+  });
+
+  it("still matches plurals", () => {
+    expect(isSensitive("Airtel", "Your bills are ready")).toBe(true);
+  });
 });
 
 describe("classifyEmail", () => {

@@ -13,9 +13,10 @@ datasource db {
 }
 
 model Briefing {
-  id        Int      @id @default(autoincrement())
-  date      DateTime @db.Date
+id        Int      @id @default(autoincrement())
+  date      DateTime @unique @db.Date
   summary   String
+  tasks     Json     @default("[]")
   createdAt DateTime @default(now())
 }
 

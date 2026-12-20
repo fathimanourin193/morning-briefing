@@ -2,7 +2,7 @@
 import { syncEmails, syncEvents } from "@/lib/sync";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
-
+import { createTodayBriefing } from "@/lib/briefing";
 
 export async function fetchNow() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -10,5 +10,10 @@ export async function fetchNow() {
 
   const emails = await syncEmails();
   const events = await syncEvents();
-  return { emails, events };
-}
+  try {
+    await createTodayBriefing();
+  } catch (err) {
+    console.error("Briefing failed:", err);
+  }
+
+  return { emails, events }};

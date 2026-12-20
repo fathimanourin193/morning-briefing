@@ -27,7 +27,7 @@ const SENSITIVE_WORDS = [
 
 export function isSensitive(from: string, subject: string): boolean {
   const text = `${from} ${subject}`.toLowerCase();
-  return SENSITIVE_WORDS.some((word) => text.includes(word));
+  return SENSITIVE_WORDS.some((w) => new RegExp(`\\b${w}s?\\b`, "i").test(text));
 }
 
 export type SenderRule = { sender: string; action: "important" | "mute" };
