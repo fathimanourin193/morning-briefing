@@ -9,7 +9,13 @@ export async function GET(request: Request) {
 
   const emails = await syncEmails();
   const events = await syncEvents();
-  await createTodayBriefing();
+    let briefing = "ok";
+  try {
+    await createTodayBriefing();
+  } catch (err) {
+    console.error("Briefing failed:", err);
+    briefing = "failed";
+  }
 
-  return Response.json({ ok: true, emails, events });
+  return Response.json({ ok: true, emails, events, briefing });
 }

@@ -3,7 +3,7 @@ import { z } from "zod";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
-export const MODEL = "gemini-3.8-flash";
+export const MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"];
 
 // The shape we want back from Gemini
 export const BriefingSchema = z.object({
@@ -34,15 +34,26 @@ async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 export async function generateBriefing(prompt: string): Promise<BriefingResult> {
-  return withRetry(async () => {
-    const response = await ai.models.generateContent({
-      model: MODEL,
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        responseJsonSchema: z.toJSONSchema(BriefingSchema),
-      },
-    });
-    return BriefingSchema.parse(JSON.parse(response.text ?? ""));
-  });
+  let lastError: unknown;
+
+  for (const model of MODELS) {
+    try {
+      return await withRetry(async () => {
+        const response = await ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: {
+            responseMimeType: "application/json",
+            responseJsonSchema: z.toJSONSchema(BriefingSchema),
+          },
+        });
+        return BriefingSchema.parse(JSON.parse(response.text ?? ""));
+      });
+    } catch (err) {
+      console.log(`${model} failed, trying the next model...`);
+      lastError = err;
+    }
+  }
+
+  throw lastError;
 }
