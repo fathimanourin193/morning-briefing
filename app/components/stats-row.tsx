@@ -3,16 +3,17 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { todayInIST } from "@/lib/calendar";
 import type { BriefingResult } from "@/lib/gemini";
+import { hoursAgo } from "@/lib/time";
 
 export async function StatsRow() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return null;
 
   const today = todayInIST();
-
+  const since = hoursAgo(24);
   const [important, bills, meetings, briefing] = await Promise.all([
-    prisma.email.count({ where: { label: "important" } }),
-    prisma.email.count({ where: { label: "bill" } }),
+    prisma.email.count({ where: { label: "important",receivedAt: { gte: since } } }),
+    prisma.email.count({ where: { label: "bill",receivedAt: { gte: since } } }),
     prisma.event.count({
       where: {
         start: { lte: new Date(`${today}T23:59:59+05:30`) },

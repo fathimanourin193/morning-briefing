@@ -2,11 +2,15 @@ import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { EmailActions } from "./email-actions";
+import { hoursAgo } from "@/lib/time";
+
 export async function EmailList() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return null;
-
-  const emails = await prisma.email.findMany({ orderBy: { receivedAt: "desc" } });
+  const since = hoursAgo(24);
+  const emails = await prisma.email.findMany(
+    { where: { receivedAt: { gte: since } },
+      orderBy: { receivedAt: "desc" } });
   const important = emails.filter((e) => e.label === "important");
   const bills = emails.filter((e) => e.label === "bill");
   const skipped = emails.filter((e) => e.label === "skipped");
