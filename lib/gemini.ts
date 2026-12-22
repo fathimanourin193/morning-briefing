@@ -45,6 +45,7 @@ export async function generateBriefing(prompt: string): Promise<BriefingResult> 
           config: {
             responseMimeType: "application/json",
             responseJsonSchema: z.toJSONSchema(BriefingSchema),
+            httpOptions: { timeout: 45_000 },
           },
         });
         return BriefingSchema.parse(JSON.parse(response.text ?? ""));
