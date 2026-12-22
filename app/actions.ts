@@ -47,3 +47,42 @@ export async function muteSender(from: string) {
     data: { label: "skipped" },
   });
 }
+
+export async function deleteMyData() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) throw new Error("Not signed in");
+
+  await prisma.$transaction([
+    prisma.email.deleteMany(),
+    prisma.event.deleteMany(),
+    prisma.briefing.deleteMany(),
+    prisma.rule.deleteMany(),
+  ]);
+}
+export async function disconnectGoogle() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) throw new Error("Not signed in");
+
+    const account = await prisma.account.findFirst({ where: { providerId: "google" } });
+  // Ask Better Auth for the real (decrypted) key
+  let token: string | undefined;
+  if (account) {
+    const result = await auth.api.getAccessToken({
+      body: { accountId: account.id, userId: account.userId },
+    });
+    token = result.accessToken;
+  }
+  // Tell google to cancel it
+  if (token) {
+    await fetch("https://oauth2.googleapis.com/revoke", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ token }),
+    });
+  }
+
+  await prisma.$transaction([
+    prisma.account.deleteMany({ where: { providerId: "google" } }),
+    prisma.session.deleteMany(),
+  ]);
+}

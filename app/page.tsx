@@ -7,6 +7,7 @@ import { Schedule } from "./components/schedule";
 import { LatestBriefing } from "./components/latest-briefing";
 import { EmailList } from "./components/email-list";
 import { StatsRow } from "./components/stats-row";
+import { PrivacySettings } from "./components/privacy-settings";
 
 async function UserBar() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -58,6 +59,9 @@ export default function Home() {
           </Suspense>
         </div>
       </div>
+      <Suspense fallback={null}>
+        <PrivacySettings />
+      </Suspense>
     </main>
   );
 }
