@@ -17,6 +17,7 @@ id        Int      @id @default(autoincrement())
   date      DateTime @unique @db.Date
   summary   String
   tasks     Json     @default("[]")
+  byGemini  Boolean  @default(false) // false = simple summary made without Gemini
   createdAt DateTime @default(now())
 }
 
@@ -106,7 +107,15 @@ model Email {
   receivedAt DateTime
   label      EmailLabel
   body       String?
+  summary    String?        // 1-2 line "what to do", written by Gemini
+  priority   EmailPriority? // set by Gemini; null for emails Gemini never saw
   fetchedAt  DateTime   @default(now())
+}
+
+enum EmailPriority {
+  high
+  medium
+  low
 }
 
 model Event {

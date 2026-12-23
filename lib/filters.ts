@@ -25,6 +25,18 @@ const SENSITIVE_WORDS = [
   "bill",
 ];
 
+// One-time codes: private, but useless by the next morning, so they are filtered out (not bills)
+const CODE_WORDS = [
+  "otp",
+  "one time password",
+  "one-time password",
+  "verification code",
+  "security code",
+  "login code",
+  "sign-in code",
+  "passcode",
+];
+
 // NEW: words that usually mean "act on this soon"
 const URGENT_WORDS = [
   "deadline",
@@ -55,7 +67,12 @@ export function looksUrgent(subject: string, snippet: string): boolean {
 
 export type SenderRule = { sender: string; action: "important" | "mute" };
 
+export function isOneTimeCode(subject: string): boolean {
+  return hasWord(subject, CODE_WORDS);
+}
+
 export function classifyEmail(email: EmailHeader, rules: SenderRule[] = []): Label {
+  if (isOneTimeCode(email.subject)) return "skipped";
   if (isSensitive(email.from, email.subject)) return "bill";
 
   const from = email.from.toLowerCase();

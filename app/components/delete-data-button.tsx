@@ -19,19 +19,22 @@ export function DeleteDataButton() {
 
   if (!confirming) {
     return (
-      <button onClick={() => setConfirming(true)} className="rounded border border-red-300 px-3 py-1 text-sm text-red-700 hover:bg-red-50">
+      <button onClick={() => setConfirming(true)} className="btn border-[#fda29b] text-[#b42318] hover:bg-[#fef3f2]">
         Delete my data
       </button>
     );
   }
 
   return (
-    <div className="flex items-center gap-2 text-sm">
+    <div
+      role="alert"
+      className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-[#fda29b] bg-[#fef3f2] px-3 py-1.5 text-[13px] text-[#912018]"
+    >
       <span>Delete all stored emails, events, briefings and rules?</span>
-      <button onClick={handleDelete} disabled={busy} className="rounded bg-red-600 px-3 py-1 text-white disabled:opacity-50">
+      <button onClick={handleDelete} disabled={busy} className="btn border-[#d92d20] bg-[#d92d20] text-white hover:bg-[#b42318]">
         {busy ? "Deleting..." : "Yes, delete"}
       </button>
-      <button onClick={() => setConfirming(false)} disabled={busy} className="rounded border px-3 py-1">
+      <button onClick={() => setConfirming(false)} disabled={busy} className="btn">
         Cancel
       </button>
     </div>

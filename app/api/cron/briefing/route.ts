@@ -17,9 +17,9 @@ export async function GET(request: Request) {
 
   const emails = await syncEmails();
   const events = await syncEvents();
-    let briefing = "ok";
+  let briefing: string;
   try {
-    await createTodayBriefing();
+    briefing = (await createTodayBriefing()).status;
   } catch (err) {
     console.error("Briefing failed:", err);
     briefing = "failed";

@@ -3,7 +3,7 @@ import { syncEmails, syncEvents } from "@/lib/sync";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { createTodayBriefing } from "@/lib/briefing";
+import { createTodayBriefing, type BriefingStatus } from "@/lib/briefing";
 
 export async function fetchNow() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -11,13 +11,16 @@ export async function fetchNow() {
 
   const emails = await syncEmails();
   const events = await syncEvents();
+  let briefing: BriefingStatus | "failed";
   try {
-    await createTodayBriefing();
+    briefing = (await createTodayBriefing()).status;
   } catch (err) {
     console.error("Briefing failed:", err);
+    briefing = "failed";
   }
 
-  return { emails, events }};
+  return { emails, events, briefing };
+}
 
   export async function markNotImportant(emailId: string) {
   const session = await auth.api.getSession({ headers: await headers() });

@@ -15,19 +15,22 @@ export function DisconnectButton() {
 
   if (!confirming) {
     return (
-      <button onClick={() => setConfirming(true)} className="rounded border px-3 py-1 text-sm hover:bg-gray-100">
+      <button onClick={() => setConfirming(true)} className="btn">
         Disconnect Google
       </button>
     );
   }
 
   return (
-    <div className="flex items-center gap-2 text-sm">
+    <div
+      role="alert"
+      className="flex flex-wrap items-center gap-2 rounded-xl border border-[#f5c27a] bg-[#fff4e5] px-3 py-1.5 text-[13px] text-[#7a3b0b]"
+    >
       <span>Stop reading Gmail and Calendar, and sign out?</span>
-      <button onClick={handleDisconnect} disabled={busy} className="rounded bg-gray-800 px-3 py-1 text-white disabled:opacity-50">
+      <button onClick={handleDisconnect} disabled={busy} className="btn border-navy bg-navy text-white hover:bg-ink">
         {busy ? "Disconnecting..." : "Yes, disconnect"}
       </button>
-      <button onClick={() => setConfirming(false)} disabled={busy} className="rounded border px-3 py-1">
+      <button onClick={() => setConfirming(false)} disabled={busy} className="btn">
         Cancel
       </button>
     </div>

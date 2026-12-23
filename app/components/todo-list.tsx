@@ -1,54 +1,65 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { BriefingResult } from "@/lib/gemini";
 
 type Task = BriefingResult["tasks"][number];
-type Filter = "all" | Task["priority"];
 
-const badge = {
-  high: "bg-red-100 text-red-700",
-  medium: "bg-yellow-100 text-yellow-700",
-  low: "bg-green-100 text-green-700",
-};
+/** Ticked tasks are remembered in this browser only, per briefing. */
+export function TodoList({ tasks, storageKey }: { tasks: Task[]; storageKey: string }) {
+  const [done, setDone] = useState<Record<string, boolean>>({});
 
-export function TodoList({ tasks }: { tasks: Task[] }) {
-  const [filter, setFilter] = useState<Filter>("all");
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- load browser-only state after hydration
+      if (saved) setDone(JSON.parse(saved));
+    } catch {}
+  }, [storageKey]);
 
-  const visible = filter === "all" ? tasks : tasks.filter((t) => t.priority === filter);
-  const filters: Filter[] = ["all", "high", "medium", "low"];
+  function toggle(title: string) {
+    const next = { ...done, [title]: !done[title] };
+    setDone(next);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+    } catch {}
+  }
+
+  const doneCount = tasks.filter((t) => done[t.title]).length;
 
   return (
-    <div className="mt-3">
-      <div className="mb-2 flex gap-2">
-        {filters.map((f) => (
-          <button
-            key={f}
-            onClick={() => setFilter(f)}
-            className={`rounded px-3 py-1 text-sm capitalize ${
-              filter === f ? "bg-blue-600 text-white" : "border"
-            }`}
-          >
-            {f}
-          </button>
-        ))}
+    <section className="card">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="card-title">To-do list</h2>
+        <span className="text-[13px] text-muted">
+          {doneCount} of {tasks.length} done
+        </span>
       </div>
 
-      {visible.length === 0 ? (
-        <p className="text-sm text-gray-500">No {filter} tasks 🎉</p>
+      {tasks.length === 0 ? (
+        <p className="m-0 border-t border-line-2 pt-3 text-sm text-muted">No tasks in today&apos;s briefing.</p>
       ) : (
-        <ul className="space-y-1">
-          {visible.map((t, i) => (
-            <li key={i} className="flex items-center gap-2">
-              <span className={`rounded px-2 py-0.5 text-xs font-medium ${badge[t.priority]}`}>
-                {t.priority}
+        <div className="flex flex-col">
+          {tasks.map((t) => (
+            <label key={t.title} className="flex cursor-pointer items-start gap-3 border-t border-line-2 py-2.5">
+              <input
+                type="checkbox"
+                checked={!!done[t.title]}
+                onChange={() => toggle(t.title)}
+                className="mt-0.5 size-[18px] shrink-0 accent-brand"
+              />
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className={`text-sm font-medium ${done[t.title] ? "text-[#667085] line-through" : ""}`}>
+                  {t.title}
+                </span>
+                <span className="text-xs text-muted">
+                  {t.due ? `${t.due} · ` : ""}from {t.source}
+                </span>
               </span>
-              <span>{t.title}</span>
-              {t.due && <span className="text-sm text-gray-500">· {t.due}</span>}
-            </li>
+            </label>
           ))}
-        </ul>
+        </div>
       )}
-    </div>
+    </section>
   );
 }

@@ -1,7 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { todayInIST } from "@/lib/calendar";
-import { generateBriefing } from "@/lib/gemini";
+import { generateBriefing, type BriefingResult } from "@/lib/gemini";
 import { hoursAgo } from "@/lib/time";
+import { senderName } from "@/lib/format";
+import { ruleTask } from "@/lib/key-lines";
+import { toDue } from "@/lib/due";
 
 export async function buildPrompt() {
   const today = todayInIST();
@@ -54,7 +57,7 @@ export async function buildPrompt() {
   });
 
   const emailText = emails
-    .map((e) => `- From ${e.from}: "${e.subject}"\n  ${e.body ?? ""}`)
+    .map((e) => `- [id: ${e.id}] Received ${toDue(e.receivedAt)} (India time). From ${e.from}: "${e.subject}"\n  ${e.body ?? ""}`)
     .join("\n");
 
   const eventText = events
@@ -70,56 +73,110 @@ ${emailText || "(none)"}
 Today's events:
 ${eventText || "(none)"}
 
-Write a friendly summary and a list of tasks with priorities.`;
+Write a friendly summary and a list of tasks with priorities.
+For a task's due date, count words like "today", "tomorrow" or "Friday" from the day that email was received, not from today.
+Also, for each email above, give its id, a 1-2 sentence note on what it is about and what to do, and a priority.`;
 
   // NEW: also say whether there is anything for the AI to summarise
-  return { prompt, isEmpty: emails.length === 0 && events.length === 0 };
+  return {
+    prompt,
+    isEmpty: emails.length === 0 && events.length === 0,
+    emailIds: emails.map((e) => e.id),
+  };
 }
 
-export async function createTodayBriefing() {
-  const { prompt, isEmpty } = await buildPrompt();
+export type BriefingStatus =
+  | "gemini" // Gemini wrote the summary and tasks
+  | "simple" // nothing to send to Gemini, simple summary saved
+  | "gemini-busy" // Gemini failed, simple summary saved
+  | "kept"; // Gemini failed, today's earlier Gemini briefing kept
 
-  let result;
-  if (isEmpty) {
-    // NEW: nothing for the AI → write a simple message from real counts (no Gemini)
-    const today = todayInIST();
-    const [emailCount, eventCount] = await Promise.all([
-      prisma.email.count({ where: { label: "important", receivedAt: { gte: hoursAgo(24) } } }),
-      prisma.event.count({
-        where: {
-          start: { lte: new Date(`${today}T23:59:59+05:30`) },
-          end: { gt: new Date(`${today}T00:00:00+05:30`) },
-        },
-      }),
-    ]);
-    result = {
-      summary: `Good morning! ☀️ You have ${emailCount} important email(s) and ${eventCount} event(s) today. Check them below.`,
-      tasks: [],
-    };
-  } else {
-    result = await generateBriefing(prompt);
+function plural(n: number, word: string) {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+export async function createTodayBriefing(): Promise<{ status: BriefingStatus }> {
+  const { prompt, isEmpty, emailIds } = await buildPrompt();
+  const date = new Date(todayInIST());
+
+  let gemini: BriefingResult | null = null;
+  let failed = false;
+  if (!isEmpty) {
+    try {
+      gemini = await generateBriefing(prompt);
+    } catch (err) {
+      console.error("Gemini failed, saving a simple briefing instead:", err);
+      failed = true;
+    }
   }
 
+  // Gemini is busy, but it already wrote today's briefing earlier: keep that one
+  if (failed) {
+    const existing = await prisma.briefing.findUnique({ where: { date } });
+    if (existing?.byGemini) return { status: "kept" };
+  }
+
+  if (gemini) {
+    // Save Gemini's per-email notes, only on emails we actually sent it
+    const sent = new Set(emailIds);
+    await Promise.all(
+      gemini.emails
+        .filter((n) => sent.has(n.id))
+        .map((n) =>
+          prisma.email.update({
+            where: { id: n.id },
+            data: { summary: n.summary, priority: n.priority },
+          })
+        )
+    );
+  }
+
+  const today = todayInIST();
+  const since = hoursAgo(24);
+  const [important, bills, eventCount] = await Promise.all([
+    prisma.email.findMany({ where: { label: "important", receivedAt: { gte: since } }, orderBy: { receivedAt: "desc" } }),
+    prisma.email.findMany({ where: { label: "bill", receivedAt: { gte: since } } }),
+    prisma.event.count({
+      where: {
+        start: { lte: new Date(`${today}T23:59:59+05:30`) },
+        end: { gt: new Date(`${today}T00:00:00+05:30`) },
+      },
+    }),
+  ]);
+
+  // To-do items from our own rules, for important emails Gemini did not handle
+  const handledByGemini = new Set(gemini ? emailIds : []);
+  const ruleTasks = important
+    .filter((e) => !handledByGemini.has(e.id))
+    .map((e) => ruleTask(e))
+    .filter((t) => t !== null);
+
   // Bill reminders are made by our own code, never by Gemini
-  const bills = await prisma.email.findMany({
-    where: {
-      label: "bill",
-      receivedAt: { gte: hoursAgo(24) },
-    },
-  });
   const billTasks = bills.map((b) => ({
-    title: `Bill reminder from ${b.from}`,
+    title: `Bill reminder from ${senderName(b.from)}`,
     priority: "high" as const,
     due: null,
     source: "email" as const,
   }));
 
-  const tasks = [...result.tasks, ...billTasks];
-  const date = new Date(todayInIST());
-
-  return prisma.briefing.upsert({
-    where: { date },
-    create: { date, summary: result.summary, tasks },
-    update: { summary: result.summary, tasks },
+  // Same title twice would show as one task: keep the first
+  const seen = new Set<string>();
+  const tasks = [...(gemini?.tasks ?? []), ...ruleTasks, ...billTasks].filter((t) => {
+    const key = t.title.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
   });
+
+  const counts = `You have ${plural(important.length, "important email")}, ${plural(bills.length, "bill")} and ${plural(eventCount, "event")} today.`;
+  const summary =
+    gemini?.summary ??
+    (failed
+      ? `${counts} Gemini was busy, so this is a simple summary and the tasks come from your emails. Click Refresh later for a full briefing.`
+      : counts);
+
+  const data = { summary, tasks, byGemini: gemini !== null };
+  await prisma.briefing.upsert({ where: { date }, create: { date, ...data }, update: data });
+
+  return { status: gemini ? "gemini" : failed ? "gemini-busy" : "simple" };
 }

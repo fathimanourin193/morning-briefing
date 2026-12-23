@@ -12,10 +12,25 @@ export const BriefingSchema = z.object({
     z.object({
       title: z.string().describe("short action, e.g. 'Reply to Priya about the report'"),
       priority: z.enum(["high", "medium", "low"]),
-      due: z.string().nullable().describe("deadline if mentioned, else null"),
+      due: z
+        .string()
+        .nullable()
+        .describe(
+          'deadline as "YYYY-MM-DD HH:mm" (24-hour, India time) or "YYYY-MM-DD" if no time is given; null if none. Work out words like "today", "tomorrow" or "Friday" from the date the email was received, not from today'
+        ),
       source: z.enum(["email", "calendar"]),
     })
   ),
+  emails: z
+    .array(
+      z.object({
+        id: z.string().describe("the email's id, copied exactly from the [id: ...] tag"),
+        summary: z.string().describe("1-2 short sentences: what the email is about and what the reader should do"),
+        priority: z.enum(["high", "medium", "low"]),
+      })
+    )
+    .default([])
+    .describe("one entry for each email in the list"),
 });
 
 export type BriefingResult = z.infer<typeof BriefingSchema>;

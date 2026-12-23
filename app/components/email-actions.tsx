@@ -16,11 +16,11 @@ export function EmailActions({ id, from }: { id: string; from: string }) {
   }
 
   return (
-    <div className="mt-2 flex gap-2 text-xs">
-      <button disabled={busy} onClick={() => run(() => markNotImportant(id))} className="rounded border px-2 py-1 hover:bg-gray-100 disabled:opacity-50">
+    <div className="flex flex-wrap gap-2">
+      <button disabled={busy} onClick={() => run(() => markNotImportant(id))} className="btn">
         Not important
       </button>
-      <button disabled={busy} onClick={() => run(() => muteSender(from))} className="rounded border px-2 py-1 hover:bg-gray-100 disabled:opacity-50">
+      <button disabled={busy} onClick={() => run(() => muteSender(from))} className="btn">
         Mute sender
       </button>
     </div>

@@ -46,6 +46,18 @@ describe("classifyEmail", () => {
     ).toBe("bill");
   });
 
+  it("a login verification code is skipped, not a bill", () => {
+    expect(
+      classifyEmail({ ...base, from: "GitHub <noreply@github.com>", subject: "[GitHub] Sudo email verification code", labels: ["IMPORTANT"] })
+    ).toBe("skipped");
+  });
+
+  it("a credit card statement is still a bill", () => {
+    expect(
+      classifyEmail({ ...base, from: "HDFC Bank", subject: "Your credit card statement is ready" })
+    ).toBe("bill");
+  });
+
   it("a newsletter is skipped", () => {
     expect(
       classifyEmail({ ...base, from: "Medium", subject: "Top stories", isNewsletter: true })
@@ -90,8 +102,15 @@ describe("classifyEmail with rules", () => {
   it("privacy wins over an important rule", () => {
     const rules = [{ sender: "alerts@bank.com", action: "important" as const }];
     expect(
-      classifyEmail({ ...base, from: "alerts@bank.com", subject: "Your OTP is 1234" }, rules)
+      classifyEmail({ ...base, from: "alerts@bank.com", subject: "Your credit card statement" }, rules)
     ).toBe("bill");
+  });
+
+  it("a one-time code is filtered out even with an important rule", () => {
+    const rules = [{ sender: "alerts@bank.com", action: "important" as const }];
+    expect(
+      classifyEmail({ ...base, from: "alerts@bank.com", subject: "Your OTP is 1234" }, rules)
+    ).toBe("skipped");
   });
 
   it("an important rule wins even if Gmail did not mark it", () => {
