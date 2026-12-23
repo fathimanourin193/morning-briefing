@@ -17,33 +17,40 @@ export async function fetchRecentHeaders(): Promise<EmailHeader[]> {
 
   const list = await gmail.users.messages.list({
     userId: "me",
-    q: "newer_than:1d -category:promotions -category:social -category:forums", // NEW: also skip Forums
+    q: "newer_than:1d -category:promotions -category:social -category:forums",
     maxResults: 50,
   });
   const ids = list.data.messages ?? [];
 
-  const results: EmailHeader[] = [];
-  for (const m of ids) {
+  // Downloads ONE email's details (same code as before, now in its own function)
+  async function getHeader(id: string): Promise<EmailHeader> {
     const msg = await gmail.users.messages.get({
       userId: "me",
-      id: m.id!,
+      id,
       format: "metadata",
       metadataHeaders: ["From", "Subject", "Date", "List-Unsubscribe"],
     });
-
     const headers = msg.data.payload?.headers ?? [];
     const get = (name: string) =>
       headers.find((h) => h.name === name)?.value ?? "";
 
-    results.push({
-      id: m.id!,
+    return {
+      id,
       from: get("From"),
       subject: get("Subject"),
       date: new Date(Number(msg.data.internalDate)).toISOString(),
       isNewsletter: get("List-Unsubscribe") !== "",
-      labels: msg.data.labelIds ?? [], // NEW: keep the labels instead of throwing them away
+      labels: msg.data.labelIds ?? [],
       snippet: msg.data.snippet ?? "",
-    });
+    };
+  }
+
+  // NEW: download 10 at a time instead of 1 at a time
+  const results: EmailHeader[] = [];
+  for (let i = 0; i < ids.length; i += 10) {
+    const batch = ids.slice(i, i + 10);
+    const headers = await Promise.all(batch.map((m) => getHeader(m.id!)));
+    results.push(...headers);
   }
 
   return results;
