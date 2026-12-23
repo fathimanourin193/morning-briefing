@@ -25,9 +25,32 @@ const SENSITIVE_WORDS = [
   "bill",
 ];
 
+// NEW: words that usually mean "act on this soon"
+const URGENT_WORDS = [
+  "deadline",
+  "due",
+  "submit",
+  "submission",
+  "interview",
+  "meeting",
+  "urgent",
+  "asap",
+  "tomorrow",
+  "today",
+];
+
+// NEW: shared helper — true if any word appears as a whole word (plurals too)
+function hasWord(text: string, words: string[]): boolean {
+  return words.some((w) => new RegExp(`\\b${w}s?\\b`, "i").test(text));
+}
+
 export function isSensitive(from: string, subject: string): boolean {
-  const text = `${from} ${subject}`.toLowerCase();
-  return SENSITIVE_WORDS.some((w) => new RegExp(`\\b${w}s?\\b`, "i").test(text));
+  return hasWord(`${from} ${subject}`, SENSITIVE_WORDS);
+}
+
+// NEW: checks subject + preview text for urgent words
+export function looksUrgent(subject: string, snippet: string): boolean {
+  return hasWord(`${subject} ${snippet}`, URGENT_WORDS);
 }
 
 export type SenderRule = { sender: string; action: "important" | "mute" };
@@ -41,5 +64,8 @@ export function classifyEmail(email: EmailHeader, rules: SenderRule[] = []): Lab
   if (rule?.action === "important") return "important";
 
   if (email.isNewsletter) return "skipped";
-  return "important";
+
+  if (looksUrgent(email.subject, email.snippet)) return "important"; // NEW: safety net
+  if (email.labels.includes("IMPORTANT")) return "important"; // trust Gmail
+  return "skipped";
 }

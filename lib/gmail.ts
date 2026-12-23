@@ -1,13 +1,15 @@
 import type { gmail_v1 } from "googleapis";
 import { getGmailClient } from "@/lib/google";
 
-
 export type EmailHeader = {
   id: string;
   from: string;
   subject: string;
   date: string;
   isNewsletter: boolean;
+  labels: string[]; // NEW: Gmail's own labels, e.g. ["INBOX", "IMPORTANT", "CATEGORY_UPDATES"]
+  snippet: string;
+
 };
 
 export async function fetchRecentHeaders(): Promise<EmailHeader[]> {
@@ -15,7 +17,7 @@ export async function fetchRecentHeaders(): Promise<EmailHeader[]> {
 
   const list = await gmail.users.messages.list({
     userId: "me",
-    q: "newer_than:1d -category:promotions -category:social",
+    q: "newer_than:1d -category:promotions -category:social -category:forums", // NEW: also skip Forums
     maxResults: 50,
   });
   const ids = list.data.messages ?? [];
@@ -37,8 +39,10 @@ export async function fetchRecentHeaders(): Promise<EmailHeader[]> {
       id: m.id!,
       from: get("From"),
       subject: get("Subject"),
-       date: new Date(Number(msg.data.internalDate)).toISOString(),
+      date: new Date(Number(msg.data.internalDate)).toISOString(),
       isNewsletter: get("List-Unsubscribe") !== "",
+      labels: msg.data.labelIds ?? [], // NEW: keep the labels instead of throwing them away
+      snippet: msg.data.snippet ?? "",
     });
   }
 
