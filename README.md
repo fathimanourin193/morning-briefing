@@ -9,6 +9,11 @@ A private, single-user dashboard that reads your Gmail and Google Calendar (read
 
 It never sends, deletes or changes anything in your Google account.
 
+
+![Morning briefing dashboard](docs/screenshot1.png)
+![Morning briefing dashboard - 2](docs/screenshot2.png)
+
+
 ## How it works
 
 ```
